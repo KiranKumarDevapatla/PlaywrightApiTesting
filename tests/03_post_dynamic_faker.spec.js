@@ -1,3 +1,7 @@
+/**
+ * 03 - POST Request with Dynamic Data (Faker + Luxon)
+ * Generates unique values on every run to prevent data collisions and hardcoded dependencies.
+ */
 const {test,expect}=require('@playwright/test')
 import { faker } from '@faker-js/faker'
 const {DateTime} =require('luxon');
@@ -10,8 +14,10 @@ test('create a post api using dunamic api response', async({request})=>{
 
   const totalprice=faker.number.int(1000);
 
-  const checkin= DateTime.now().toFormat('yyyy-mm-dd');
-  const checkout= DateTime.now().plus({day:10}).toFormat('yyyy-mm-dd');
+  // Luxon format note: 'MM' is months (01-12); lowercase 'mm' is minutes (00-59).
+  const checkIn = DateTime.now().toFormat('yyyy-MM-dd');
+
+  const checkout= DateTime.now().plus({day:10}).toFormat('yyyy-MM-dd');
 
   const apiResponse=await request.post(`/booking`,{
     data: {
@@ -20,7 +26,7 @@ test('create a post api using dunamic api response', async({request})=>{
       totalprice: totalprice,
       depositpaid: true,
       bookingdates: {
-        checkin:checkin,
+        checkin:checkIn,
         checkout: checkout,
       },
       additionalneeds: "super bowls",
@@ -39,7 +45,7 @@ test('create a post api using dunamic api response', async({request})=>{
   expect(apiResponseBody.booking).toHaveProperty("firstname",firstname)
   expect(apiResponseBody.booking).toHaveProperty("lastname",lastname)
 
-  expect(apiResponseBody.booking.bookingdates).toHaveProperty("checkin",checkin);
+  expect(apiResponseBody.booking.bookingdates).toHaveProperty("checkin",checkIn);
   expect(apiResponseBody.booking.bookingdates).toHaveProperty("checkout",checkout);
 
 

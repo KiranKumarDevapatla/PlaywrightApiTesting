@@ -1,0 +1,183 @@
+# SDET & Playwright API Automation Study Notes
+
+**Stack:** Playwright Test (`APIRequestContext` / `request` fixture) + JavaScript + `@faker-js/faker` + `luxon`  
+**Practice Application:** Restful Booker (`https://restful-booker.herokuapp.com`)
+
+---
+
+## 1. Learning Progress Tracker
+
+| Topic | Theory | Hands-on | Debugging | Interview Readiness | Overall Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Phase 1: API Fundamentals | In Progress | In Progress | Not Started | Not Started | **In Progress** |
+| Phase 2: `POST` – Create Resource | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 2: `GET` – Retrieve Resource | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 2: `PUT` – Full Update | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 2: `PATCH` – Partial Update | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 2: `DELETE` – Delete Resource | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 3: JSON Schema Validation (`Ajv`) | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 3: Boundary-Value & Data-Driven Tests | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 3: Response Time SLA & Headers | In Progress | Not Started | Not Started | Not Started | **In Progress** |
+
+---
+
+## 2. Playwright API Testing: `POST` (Creating Resources)
+
+### Key Concepts Learned
+
+#### A. Status Code Assertions in Playwright (`toBeTruthy()` vs `toBe(statusCode)`)
+- **Problem:** `expect(response.status()).toBeTruthy()` only checks JavaScript truthiness. Any non-zero number (including `404` or `500`) is truthy, so it does **not** verify a specific HTTP status code.
+- **Playwright Best Practice:** Assert the exact expected HTTP status code (e.g., `expect(response.status()).toBe(200)` or `201`), optionally paired with `expect(response.ok()).toBeTruthy()` for `2xx` checks.
+
+#### B. Handling Dynamic Test Data & Date Formatting (`luxon`)
+- **Bug Caught:** `DateTime.now().toFormat('yyyy-mm-dd')` formats **minutes** (`mm`), not **months** (`MM`).
+- **Fix:** Always use `'yyyy-MM-dd'` for ISO date strings (`YYYY-MM-DD`).
+
+#### C. Circular ("Echo") Assertions & Time-Dependent Flakiness
+- **Circular Assertion:** Comparing a response property only against the same unvalidated input variable (`expect(res.field).toBe(inputVar)`) proves the API echoed your input—it does **not** prove the input or stored format was valid.
+- **Time-Dependent Flakiness:** Using `mm` (minutes `00`–`59`) causes tests to pass during minutes `01`–`12` (valid month range) and fail or send corrupt dates during minutes `13`–`59`. Never let test validity depend on wall-clock time.
+
+#### D. Negative Testing (Theory — 20%)
+- **What it is:** Sending invalid, incomplete, or unexpected payloads (missing required fields, wrong data types, empty body) via `request.post()` to verify how an API rejects bad input.
+- **Why it is required:** Happy-path tests only verify cooperative clients. Production APIs must reject bad requests cleanly (`4xx`) before touching persistence/database layers, rather than crashing (`5xx`) or storing corrupt data.
+- **How it works internally:** The API's request validation layer (schema/DTO validator) checks required keys and data types before running business logic or DB writes.
+
+#### E. Reading Error Responses Safely in Playwright (`response.text()` vs `response.json()`)
+- Error responses (`4xx` / `5xx`) from APIs are often plain text or HTML rather than JSON.
+- Calling `await response.json()` on non-JSON responses throws a `SyntaxError` and crashes the Playwright test before assertions run.
+- **Playwright Best Practice:** Check `response.headers()['content-type']` or use `await response.text()` when handling/logging error responses.
+
+#### F. Running Single-Project API Tests in Playwright
+- By default, `playwright.config.js` configures multiple browser projects (`chromium`, `firefox`, `webkit`).
+- Since `request` (`APIRequestContext`) makes direct HTTP calls without launching a browser, running across 3 browser projects repeats every API test 3 times unnecessarily.
+- Target one project during development (or configure a dedicated `api` project later):
+  ```powershell
+  npx playwright test tests/<file>.spec.js --project=chromium
+  ```
+
+---
+
+## 3. Playwright API Testing: `GET` (Retrieving Resources)
+
+### Key Concepts (Theory — 20%)
+- **Collection vs Single-Resource Endpoints:**
+  - `GET /resources` — retrieves a collection/list (commonly filtered with **query parameters**, e.g. `?name=value`).
+  - `GET /resources/:id` — retrieves a single resource using a **path parameter** (`:id`).
+- **Safe & Idempotent:** `GET` only reads data; it never modifies server state and should not send a request body. Calling `GET` once or 10 times leaves the server state identical.
+- **Path Parameter vs Query Parameter (Interview Key):**
+  - **Path Parameter (`/resources/123`):** Identifies a *specific* resource.
+  - **Query Parameter (`/resources?status=active`):** Filters, searches, paginates, or sorts a *collection*.
+- **API Chaining & Test Isolation in Playwright:**
+  - Never hardcode existing IDs (like `request.get('/resources/1')`) in automated tests—shared records can be modified or deleted by other tests or users, causing flaky failures.
+  - Instead, use **API chaining**: create a fresh resource via `request.post()`, extract its generated `id` from the JSON response, and pass it to `request.get(\`/resources/${id}\`)`.
+- **Validating Headers in Playwright:**
+  - Use `response.headers()` (note: Playwright normalizes header keys to **lowercase**, e.g. `response.headers()['content-type']`) to verify the API returns the expected media type (e.g., `application/json`).
+
+---
+
+## 4. Playwright API Testing: Authentication & `PUT` (Full Update)
+
+### Key Concepts (Theory — 20%)
+- **What `PUT` Does:** `PUT /resources/:id` performs a **full replacement** of an existing resource. You must send the **entire resource payload** (all required fields), not just the changed field.
+- **Why Authentication Is Required:** Modifying or deleting resources is protected so unauthorized callers cannot alter server data.
+  - **Authentication** verifies *who you are* (e.g. exchanging credentials at `/auth` or `/login` for a token -> `401 Unauthorized` if invalid/missing).
+  - **Authorization** verifies *what you are permitted to do* (`403 Forbidden` if authenticated but lacking permission).
+- **Passing Auth Tokens in Playwright `request`:**
+  - Bearer token: `headers: { Authorization: \`Bearer ${token}\` }`
+  - Cookie session token (used by Restful Booker): `headers: { Cookie: \`token=${token}\` }`
+  - API key / Basic auth: `headers: { 'x-api-key': key }`
+- **Idempotency (Interview Key):** `PUT` is **idempotent**—sending the identical `PUT` payload once or 5 times leaves the resource in the exact same state (unlike `POST`, which creates 5 separate records).
+- **Security Practice:** Never commit real credentials or API tokens in source code; read them from environment variables (`process.env`) or CI secrets.
+
+---
+
+## 5. Playwright API Testing: `PATCH` (Partial Resource Update)
+
+### Key Concepts (Theory — 20%)
+- **What `PATCH` Does:** `PATCH /resources/:id` updates **only the specific fields** included in the request body, leaving all other existing fields untouched.
+- **Why It Is Required:** Avoids resending large payloads just to change one or two properties, and reduces the risk of overwriting concurrent changes to other fields.
+- **Idempotency Nuance (Interview Key):**
+  - `PUT` is **always idempotent**.
+  - `PATCH` is **not guaranteed to be idempotent** by HTTP specification—a value assignment (`{ name: "Alice" }`) is idempotent, whereas a relative operation (`{ incrementBalance: 10 }`) changes state on every call.
+- **Playwright Validation Rule for `PATCH`:**
+  - Always assert **both**:
+    1. The patched fields changed to the new values.
+    2. All **unpatched fields remained unchanged** (still match the original resource values). Otherwise, you miss backend bugs where `PATCH` accidentally wipes unmentioned fields.
+- **`.toEqual()` vs `.toMatchObject()` in Playwright:**
+  - `.toEqual(expected)` requires an **exact 1-to-1 key match** (fails if the API adds extra keys like `id` or `updatedAt`).
+  - `.toMatchObject(expected)` verifies every key inside `expected` matches, while **ignoring extra keys** on the response object.
+  - Combined with object spread (`expect(patchBody).toMatchObject({ ...initialData, ...patchData })`), it verifies **both** changed and unchanged fields even when the response includes server-generated metadata (`id`, `createdAt`).
+
+---
+
+## 6. Playwright API Testing: `DELETE` (Resource Deletion & Cleanup)
+
+### Key Concepts (Theory — 20%)
+- **What `DELETE` Does:** `DELETE /resources/:id` removes a specific resource (usually authenticated via `Authorization` or `Cookie` header, with no request body).
+- **Expected Status Codes:**
+  - Standard REST APIs return **`200 OK`**, **`202 Accepted`**, or **`204 No Content`** (empty body—calling `.json()` on `204` throws a `SyntaxError`!).
+  - *(Sandbox quirk: Restful Booker returns `201 Created` on `DELETE` instead of `200`/`204`.)*
+- **Idempotency:** `DELETE` is **idempotent in state** (deleting once or 5 times leaves the resource deleted, though the second call often returns `404 Not Found` instead of `200`/`204`).
+- **Two-Step Verification Rule:** Never trust `DELETE` status code alone—always chain a follow-up `GET /resources/:id` and assert **`404 Not Found`** to confirm the record was actually removed from persistence.
+- **Test Cleanup Best Practice:** Every test creating data via `POST` should clean up its resource (via `afterEach` or fixture teardown) so shared test environments stay clean.
+
+---
+
+## 7. Playwright API Testing: JSON Schema Validation (Phase 3)
+
+### Key Concepts (Theory — 20%)
+- **What It Is:** Validating the **structure, required fields, data types, and constraints** of an API's JSON response against a formal **blueprint/contract** (using a validator like **Ajv**), regardless of specific dynamic values.
+- **Why It Is Required:**
+  - Value-based assertions (`toBe("Alice")`) don't work when fields are unpredictable (e.g., server-generated `id`, `token`, timestamps, or collection lists).
+  - Because JavaScript is dynamically typed, if an API silently returns `"age": "28"` (string) instead of `28` (integer), or drops a required field, or leaks an internal field, schema validation catches the **contract violation** immediately.
+- **Core JSON Schema Keywords:**
+  - `type`: Expected data type (`"object"`, `"array"`, `"string"`, `"number"`, `"integer"`, `"boolean"`).
+  - `required`: Array of property names that **must** exist on the object.
+  - `properties`: Rules/types for each key (can nest another `"object"` or `"array"` inside).
+  - `additionalProperties: false`: Rejects any unexpected extra keys not listed in `properties`.
+  - `items`: For `"array"` schemas, defines the schema every element in the array must match.
+- **How Ajv Works in Playwright (3 Steps):**
+  1. Parse JSON: `const body = await response.json();`
+  2. Compile schema: `const ajv = new Ajv({ allErrors: true }); const validate = ajv.compile(schema);`
+  3. Validate & assert: `const isValid = validate(body); expect(isValid, JSON.stringify(validate.errors)).toBe(true);`
+- **Interview Key:** *"How do you validate dynamic API responses whose values change every run?"* -> Use **JSON Schema validation** (`Ajv` / `Zod`) to enforce structure, types, and required fields.
+
+---
+
+## 8. Playwright API Testing: Boundary-Value & Data-Driven Testing (Phase 3)
+
+### Key Concepts (Theory — 20%)
+- **What Boundary-Value Analysis (BVA) Is:** Testing inputs right **at**, **just below**, and **just above** valid edges/limits (e.g. `0`, `-1`, `1`, empty string `""`, very long strings, `endDate === startDate`, `endDate < startDate`).
+- **Why It Is Required:** Backend defects frequently cluster around boundary conditions (`>` vs `>=`, missing negative-number checks, integer overflow, or missing date-order validation).
+- **Data-Driven Testing in Playwright:** Instead of copy-pasting the same `test(...)` block 5 times for 5 inputs, define an array of test-case objects (`[{ name, override, expectedStatus }, ...]`) and loop with `for (const tc of testCases) { test(tc.name, async ({ request }) => { ... }); }` so Playwright generates an isolated test per case in the report.
+- **Factory Functions & Shallow Spread Trap:** Always build base payloads using a factory function (`() => ({ ... })`) so each test gets a fresh copy. Remember `{ ...base, ...override }` is a **shallow merge**—if `override` replaces a nested object like `address: { city: "" }`, spread the nested object separately (`address: { ...base.address, ...override.address }`) so sibling keys like `zip` aren't wiped out.
+
+---
+
+## 9. Playwright API Testing: Response Time (SLA) & HTTP Headers (Phase 3)
+
+### Key Concepts (Theory — 20%)
+- **Response Time (SLA) Validation:** Measuring request-to-response latency and asserting it stays within a performance threshold (e.g., `< 500ms` for internal APIs, `< 2000–3000ms` for public sandboxes).
+- **Why It Matters:** Functional assertions (`200 OK` + valid JSON) pass even if an unindexed query makes an endpoint take 10+ seconds. *(Note: Playwright checks **single-request latency SLAs**; heavy concurrent load testing uses tools like k6 or JMeter.)*
+- **Measuring Latency in Playwright (`performance.now()` vs `Date.now()`):**
+  - Playwright's `APIResponse` does not include a built-in `.responseTime` property.
+  - Wrap `await request.get(...)` with **`performance.now()`** (monotonic high-resolution timer, immune to system clock jumps):
+    ```js
+    const start = performance.now();
+    const res = await request.get("/endpoint");
+    const durationMs = performance.now() - start;
+    expect(durationMs).toBeLessThan(2000);
+    ```
+- **HTTP Response Headers & Caching:**
+  - `content-type`: Confirms response media type (`application/json`).
+  - `cache-control`: Controls caching (`no-store` / `no-cache` expected on sensitive auth/user endpoints so proxies don't cache private responses).
+  - `x-request-id` / `date` / `etag`: Useful for log correlation, freshness, and conditional caching.
+
+---
+
+## 10. Code Review Takeaways So Far
+- Keep test payloads modular (avoid duplicating full inline JSON objects across multiple tests).
+- Store `const status = apiresponse.status();` once instead of calling `.status()` repeatedly.
+- Write descriptive test names that explain *what* scenario and outcome are being verified.
+- Avoid mixing `require()` and `import` in the same file.
+- Avoid fragile `JSON.stringify` string-replacement templating (`stringFormat`) when generated data may contain quotes or special characters.

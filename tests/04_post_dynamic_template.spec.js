@@ -1,3 +1,7 @@
+/**
+ * 04 - POST Request with Dynamic JSON Template
+ * Replaces placeholders ({0}, {1}, {2}) in testdata/post_request_dynamic_jsonfile.json using utils/common.js.
+ */
 const { test, expect } = require("@playwright/test");
 const bookingdata=require("../testdata/post_request_dynamic_jsonfile.json")
 import { stringFormat } from "../utils/common";
@@ -15,6 +19,7 @@ test("create post request using static json", async ({ request }) => {
 
     const additionalneeds= faker.word.words();
 
+   // Note: String replacement inside JSON.stringify can break if generated values contain quotes; factory functions are safer.
    const dynamicApiBodyresponse= stringFormat(JSON.stringify(bookingdata),firstname,lastName,additionalneeds);
  const apiresponse= await request.post(`/booking`, {
     data:JSON.parse(dynamicApiBodyresponse)

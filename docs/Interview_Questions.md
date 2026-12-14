@@ -1,0 +1,167 @@
+# SDET & Playwright API Automation Interview Questions Log
+
+This document tracks interview and engineering questions focused on **API testing with Playwright & JavaScript**, along with evaluations, scores, and interview-ready answers.
+
+---
+
+## Topic: `POST` Requests, Dynamic Data & Assertions in Playwright
+
+### Q1. Circular Assertions & Time-Dependent Flakiness *(Completed)*
+**Question:**  
+In a Playwright API test generating dynamic dates with `DateTime.now().toFormat('yyyy-mm-dd')` (`mm` = minutes instead of `MM` = months), why can the test still pass green even when generating an invalid date format?
+
+**Interview-Ready Answer:**
+1. **Circular ("Echo") Assertion:** When a test asserts `expect(responseBody.checkin).toBe(checkin)` against the same unvalidated variable it sent, it only verifies that the server echoed the input—it never validates that the value itself matches a valid format (`YYYY-MM-DD`).
+2. **Time-Dependent Flakiness:** Because `mm` evaluates to minutes (`00`–`59`), running the Playwright test during minutes `01`–`12` produces a valid-looking month (e.g., `2026-08-10`), so the API accepts and echoes it. Running the same test during minutes `13`–`59` (e.g., `2026-44-10`) sends an invalid month, making test results depend on the clock.
+
+---
+
+### Q2. HTTP Status Codes (`4xx` vs `5xx`) & Loose Assertions in Playwright *(Completed)*
+**Question:**  
+Suppose a negative `request.post()` test in Playwright omits a required field, receives **`500 Internal Server Error`**, and passes because the test asserted `expect(response.status()).toBeGreaterThanOrEqual(400)`.
+
+In a real-world project:
+1. What exact status code should a well-designed REST API return instead?
+2. Why is `500` a problem here?
+3. Why is asserting `>= 400` risky in an automated Playwright regression suite?
+
+**Your Score:** **6 / 10**  
+**Feedback:** Good instinct on why `>= 400` is risky (mentioning `401` and treating `400` and `500` as identical). Missed explicitly naming `400 Bad Request` (or `422`), and phrased `500` as "invalid backend request" rather than an unhandled server exception caused by missing input validation.
+
+**Interview-Ready Answer:**
+1. **Expected Status Code:** `400 Bad Request` (or `422 Unprocessable Entity`, depending on the API contract) with a clear validation error message identifying the missing field.
+2. **Why `500` is a Problem:** `500 Internal Server Error` indicates an **unhandled server-side crash/exception**—not a clean client-input rejection. It means the backend failed to validate the payload before running business logic, which is a backend defect and triggers server-error alerts in production.
+3. **Why `>= 400` is Risky in Playwright:** It creates **false positives**. `expect(status).toBeGreaterThanOrEqual(400)` passes for `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `500 Internal Server Error`, or `503 Service Unavailable`. If the endpoint URL breaks, auth expires, or the server crashes, the Playwright test still turns green and hides real bugs. Always assert the **exact expected status code** (e.g. `expect(response.status()).toBe(400)`).
+
+---
+
+## Topic: `GET` Requests, API Chaining & Test Isolation in Playwright
+
+### Q3. Path Parameters vs Query Parameters & Test Isolation *(Completed)*
+**Question:**  
+In Playwright API testing:
+1. When should an endpoint use a **path parameter** vs a **query parameter**, and how do you pass query parameters cleanly in Playwright's `request.get()`?
+2. Why is hardcoding `await request.get("/resources/1")` considered a bad practice in automated regression suites, and how do you solve it?
+
+**Your Score:** **7.5 / 10**  
+**Feedback:** Part 1 is spot-on—you clearly distinguished path vs query parameters and gave the exact Playwright `params` object syntax. On Part 2, you named the right risks (data/environment dependency, poor scalability, false failures), but missed explaining **how to solve it** (dynamic resource creation + API chaining) and illustrating *why* those dependencies break parallel/CI runs.
+
+**Interview-Ready Answer:**
+1. **Path vs Query Parameters in Playwright:**
+   - **Path parameter** (`/resources/123`): Identifies a specific resource.
+   - **Query parameter** (`/resources?role=admin&page=2`): Filters, searches, sorts, or paginates a collection. In Playwright, pass them cleanly via `{ params: { role: 'admin', page: 2 } }` so Playwright handles URL encoding automatically.
+2. **Why Hardcoding `/resources/1` Fails & How to Solve It:**
+   - **Why it's bad:** Record `1` may not exist across environments (Dev vs QA vs Staging), or another parallel test/user may update or delete it, causing **flaky failures** and **test coupling**.
+   - **Solution (Test Isolation via API Chaining):** Create a fresh test resource with `request.post()`, capture its dynamic ID from the response, pass it to `request.get(\`/resources/${id}\`)`, and clean it up afterward. Each test owns its own data.
+
+---
+
+## Topic: Authentication, `PUT` & Idempotency in Playwright
+
+### Q4. `PUT` Semantics, Idempotency & Auth Testing *(Completed)*
+**Question:**  
+In Playwright API testing, suppose a protected resource endpoint requires authentication:
+1. Why must `PUT` send the complete resource payload, and what does it mean that `PUT` is **idempotent** (compared to `POST`)?
+2. If you send a `PUT` request without a token (or with an invalid token), what status code(s) should you assert, and how does Playwright handle sending auth headers per request?
+
+**Your Score:** **5.5 / 10**  
+**Feedback:** Your explanation of idempotency (`PUT` vs `POST`) is clear and accurate. However: (1) you confused **`404`** (*Not Found*) with **`401`** (*Unauthorized*) / **`403`** (*Forbidden*); (2) you missed explaining *why* `PUT` requires the full payload (full resource replacement); and (3) you skipped explaining *how* Playwright attaches auth headers in `request.put()`.
+
+**Interview-Ready Answer:**
+1. **`PUT` Full Payload & Idempotency:**
+   - `PUT` replaces the **entire resource** at `/resources/:id`. Any omitted fields may be overwritten as `null`/default or rejected with `400 Bad Request`.
+   - **Idempotent** means executing the exact same `PUT` request 1 time or 5 times results in the **exact same server state** (unlike `POST`, which creates 5 separate resources).
+2. **Auth Error Status Codes & Playwright Headers:**
+   - Missing or invalid credentials/token should return **`401 Unauthorized`** (and **`403 Forbidden`** when authenticated but lacking permission—note some APIs like Restful Booker return `403` directly). `404` means *Not Found*, never Unauthorized.
+   - In Playwright, attach auth headers per request via the `headers` option:
+     ```js
+     await request.put(`/resources/${id}`, {
+       headers: { Authorization: `Bearer ${token}` }, // or Cookie: `token=${token}`
+       data: updatedPayload,
+     });
+     ```
+     Or set shared defaults globally via `extraHTTPHeaders` in `playwright.config.js` / `request.newContext()`.
+
+---
+
+## Topic: `PATCH` Partial Updates & Playwright Matchers
+
+### Q5. `PUT` vs `PATCH` & `.toEqual()` vs `.toMatchObject()` *(Completed)*
+**Question:**  
+In Playwright API testing:
+1. What is the difference between **`PUT`** and **`PATCH`** in terms of request payload, idempotency, and what you must validate in your assertions?
+2. When a `PATCH` response returns extra server-generated keys (like `id` and `updatedAt`) that were not in your input payload, why would you choose `.toMatchObject()` instead of `.toEqual()`?
+
+**Your Score:** **8 / 10**  
+**Feedback:** Strong explanation with concrete examples for `PUT` vs `PATCH` payloads, idempotency, and `.toMatchObject()` vs `.toEqual()`. Two small improvements: (1) don't forget to state what you must **assert** in Playwright for `PATCH` (both updated fields AND unchanged fields); (2) include a concrete non-idempotent `PATCH` example like `{ incrementBalance: 10 }` instead of just saying "changes state every time."
+
+**Interview-Ready Answer:**
+1. **`PUT` vs `PATCH`:**
+   - **Payload:** `PUT` replaces the **entire** resource (must send all required fields). `PATCH` updates **only the sent fields**.
+   - **Idempotency:** `PUT` is **always idempotent**. `PATCH` is **not guaranteed to be idempotent**—setting a static value (`{ name: "Alice" }`) is idempotent, while relative operations (`{ incrementBalance: 10 }`) change state on every request.
+   - **Playwright Assertions:** For `PUT`, assert the full replaced object. For `PATCH`, assert **both** that the patched fields updated **and** that all untouched fields remained equal to their original values.
+2. **`.toMatchObject()` vs `.toEqual()`:**
+   - `.toEqual()` requires an exact 1-to-1 key match and fails if the response includes extra server-generated fields (`id`, `updatedAt`). `.toMatchObject()` checks that all expected properties match while ignoring extra fields, making it ideal for validating subsets.
+
+---
+
+## Topic: `DELETE`, `204` Responses & Parallel Test Isolation in Playwright
+
+### Q6. `DELETE` Verification, `204 No Content` & Test Independence *(Completed)*
+**Question:**  
+Suppose you are designing a Playwright API test suite that runs with `fullyParallel: true`:
+1. Why is sharing a variable like `let createdId` between a `POST` test and a `DELETE` test broken in Playwright, and what happens if `DELETE` returns `204 No Content` and your test calls `await res.json()`?
+2. After sending `DELETE /resources/${id}`, why isn't checking `res.status()` enough—what follow-up step should you run to prove deletion worked?
+
+**Your Score:** **6.5 / 10**  
+**Feedback:** Great explanation of Playwright worker memory isolation, single-test independence, and `204 No Content` having no response body. Missed naming the `SyntaxError` thrown by `.json()` on `204`, and skipped **Part 2** (chaining a follow-up `GET` expecting `404` to prove deletion in persistence).
+
+**Interview-Ready Answer:**
+1. **Worker Isolation & `204 No Content`:**
+   - With `fullyParallel: true`, Playwright runs tests in separate worker processes, each with its own JS memory. A variable set in one test is `undefined` in another (and fails if you run the `DELETE` test alone). Each test must create and manage its own data.
+   - `204 No Content` returns an empty body (`0` bytes). Calling `await res.json()` throws `SyntaxError: Unexpected end of JSON input`. Only assert `res.status()` (or check `(await res.text()).length === 0`).
+2. **Proving Deletion Worked:**
+   - A `DELETE` status code alone doesn't prove the database record was actually removed (a buggy handler could return `200`/`204` while failing to delete). Always follow up with `GET /resources/${id}` and assert **`404 Not Found`**.
+
+---
+
+## Topic: JSON Schema Validation & API Contracts in Playwright (Phase 3)
+
+### Q7. JSON Schema Validation, `additionalProperties` & Ajv Debugging *(Completed)*
+**Question:**  
+In an SDET interview on Playwright API automation:
+1. Why is **JSON Schema validation** important even if your test already asserts specific field values (like `expect(body.name).toBe("Alice")`)?
+2. When writing a schema for Ajv, what changes when you set `additionalProperties: false` vs omitting it, and why do we pass `{ allErrors: true }` to `new Ajv(...)`?
+
+**Your Score:** **6.5 / 10**  
+**Feedback:** Part 2 is 100% accurate—you nailed `additionalProperties: false` (blocks unlisted properties, whereas omitting it allows them by default) and `{ allErrors: true }` (collects all errors instead of stopping at the first). On Part 1, remember that schema validation **complements** value assertions rather than replacing them: schemas enforce **structure and data types**, while value assertions verify **business correctness**.
+
+**Interview-Ready Answer:**
+1. **Why JSON Schema Validation Matters:**
+   - **Complements value assertions:** Value assertions (`expect(body.name).toBe("Alice")`) check business values, while schema validation enforces **contract & type safety** (catching type regressions like `"28"` vs `28`, missing required fields, or leaked extra fields).
+   - **Handles dynamic data:** For unpredictable values (`id`, `token`, timestamps, or large arrays), you cannot hardcode values—schema validation verifies structure and types regardless of dynamic data.
+2. **`additionalProperties: false` & `{ allErrors: true }`:**
+   - By default, JSON Schema allows extra unknown properties. Setting `additionalProperties: false` fails validation if any unlisted field appears in the response.
+   - `{ allErrors: true }` tells Ajv to collect **every** schema violation in `validate.errors` instead of stopping on the first failure, making CI debugging much faster.
+
+---
+
+## Topic: Boundary-Value & Data-Driven Testing in Playwright (Phase 3)
+
+### Q8. Boundary-Value Analysis, Factory Functions & Data-Driven Loops *(Completed)*
+**Question:**  
+In Playwright API automation:
+1. Give 3 concrete **boundary-value test cases** you would write for an API endpoint accepting a numeric `price`, a string `username`, and `startDate`/`endDate`.
+2. When building data-driven tests in Playwright, why should your base payload be a **factory function** (`buildBasePayload()`) instead of a shared `const basePayload = { ... }`, and what risk does shallow spreading (`{ ...base, ...override }`) cause on nested objects?
+
+**Your Score:** **9 / 10**  
+**Feedback:** Excellent, textbook BVA coverage (`min - 1`, `min`, `max`, `max + 1`, past/same-day/reversed dates with exact `400` vs `201` expectations), and crisp explanation of factory functions (fresh per-test isolation) and shallow spread replacing nested objects. Adding the 1-line nested-spread fix makes it a 10/10 answer.
+
+**Interview-Ready Answer:**
+1. **Concrete Boundary Cases:**
+   - **`price` (> 0):** `-1` or `0` -> `400`; `1` -> `201`.
+   - **`username` (3–20 chars):** `2` chars (`"AB"`) -> `400`; `3` chars -> `201`; `20` chars -> `201`; `21` chars -> `400`.
+   - **`startDate` / `endDate`:** `startDate < today` -> `400`; `endDate <= startDate` -> `400`; `endDate > startDate` (within max range) -> `201`.
+2. **Factory Functions & Shallow Spread:**
+   - A **factory function** (`buildBasePayload()`) creates a brand-new object and fresh dynamic `faker` values per test, preventing shared-state mutation across parallel tests.
+   - `{ ...base, ...override }` is a **shallow merge** (1 level deep). If `override` passes a partial nested object (`{ address: { city: "" } }`), it replaces the whole `address` object and wipes sibling fields (`zip`). Fix by spreading nested keys explicitly: `address: { ...base.address, ...override.address }`.
