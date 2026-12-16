@@ -17,7 +17,8 @@
 | Phase 2: `DELETE` – Delete Resource | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 3: JSON Schema Validation (`Ajv`) | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 3: Boundary-Value & Data-Driven Tests | Completed | Completed | Completed | Completed | **Completed** |
-| Phase 3: Response Time SLA & Headers | In Progress | Not Started | Not Started | Not Started | **In Progress** |
+| Phase 3: Response Time SLA & Headers | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 4: `.env` Config & API Project | In Progress | Not Started | Not Started | Not Started | **In Progress** |
 
 ---
 
@@ -175,7 +176,21 @@
 
 ---
 
-## 10. Code Review Takeaways So Far
+## 10. Playwright API Automation: Environment Config & API Project (Phase 4)
+
+### Key Concepts (Theory — 20%)
+- **Why `.env` Configuration Is Mandatory:**
+  - Keeps **environment URLs** (`Dev`, `QA`, `Staging`) and **credentials/secrets** outside source code.
+  - Never commit `.env` to Git (add it to `.gitignore`). Commit only a placeholder **`.env.example`** so teammates know which variables are required. In CI/CD, inject secrets via GitHub Actions Secrets.
+- **How `dotenv` Works in Playwright:**
+  - `dotenv.config()` loads variables from `.env` into Node's `process.env` when `playwright.config.js` starts.
+  - Config reads `process.env.BASE_URL`, and tests read `process.env.API_USERNAME` / `process.env.API_PASSWORD`.
+- **Dedicated `api` Project in `playwright.config.js`:**
+  - Replacing the 3 default browser projects (`chromium`, `firefox`, `webkit`) with a single `{ name: 'api' }` project prevents API tests from executing 3 times unnecessarily and removes the need for `--project=chromium`.
+
+---
+
+## 11. Code Review Takeaways So Far
 - Keep test payloads modular (avoid duplicating full inline JSON objects across multiple tests).
 - Store `const status = apiresponse.status();` once instead of calling `.status()` repeatedly.
 - Write descriptive test names that explain *what* scenario and outcome are being verified.

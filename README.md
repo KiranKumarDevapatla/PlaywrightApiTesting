@@ -36,7 +36,8 @@ Hands-on REST API automation and SDET learning repository built with **Playwrigh
 │   ├── 08_patch_auth_partial_update.spec.js # Auth token + PATCH partial update + preservation check
 │   ├── 09_delete_auth_and_verify.spec.js # Auth token + DELETE + 404 persistence verification
 │   ├── 10_json_schema_validation_ajv.spec.js # Contract & type validation using Ajv
-│   └── 11_boundary_data_driven.spec.js   # Data-driven boundary-value tests (loop + factory)
+│   ├── 11_boundary_data_driven.spec.js   # Data-driven boundary-value tests (loop + factory)
+│   └── 12_response_time_headers.spec.js  # Latency SLA (performance.now) & HTTP headers check
 ├── utils/
 │   └── common.js                         # String formatting utility for JSON templates
 ├── package.json
@@ -87,6 +88,7 @@ npx playwright show-report
 | **Auth, PUT & PATCH** | Token generation (`/auth`), `Cookie` auth header, full vs partial updates, idempotency | `07` – `08` |
 | **DELETE & Verification** | Authenticated deletion, non-JSON responses, follow-up `404` persistence check | `09` |
 | **Contract & Boundary Testing** | JSON Schema validation (`Ajv`, `additionalProperties: false`), data-driven BVA loops | `10` – `11` |
+| **SLA & HTTP Metadata** | Response time SLA (`performance.now()`), `content-type` & `date` headers | `12` |
 
 ---
 
@@ -105,14 +107,14 @@ npx playwright show-report
 - [x] `PATCH` – Partial resource update (changed + unchanged field verification)
 - [x] `DELETE` – Delete resource & `404` persistence check
 
-### Phase 3: Advanced API Testing *(In Progress)*
+### Phase 3: Advanced API Testing *(Completed)*
 - [x] Authentication mechanisms & token handling
 - [x] Dynamic test data & API chaining
 - [x] Idempotency & negative testing
 - [x] JSON Schema validation (`Ajv`) & API contract checks
 - [x] Boundary-value testing & data-driven loops
-- [ ] Response time (SLA) validation
-- [ ] HTTP headers & caching
+- [x] Response time (SLA) validation
+- [x] HTTP headers & caching
 
 ### Phase 4: Playwright API Automation
 - [ ] `APIRequestContext` & `request` fixture

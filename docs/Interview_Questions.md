@@ -165,3 +165,22 @@ In Playwright API automation:
 2. **Factory Functions & Shallow Spread:**
    - A **factory function** (`buildBasePayload()`) creates a brand-new object and fresh dynamic `faker` values per test, preventing shared-state mutation across parallel tests.
    - `{ ...base, ...override }` is a **shallow merge** (1 level deep). If `override` passes a partial nested object (`{ address: { city: "" } }`), it replaces the whole `address` object and wipes sibling fields (`zip`). Fix by spreading nested keys explicitly: `address: { ...base.address, ...override.address }`.
+
+---
+
+## Topic: Response Time (SLA) & HTTP Headers in Playwright (Phase 3)
+
+### Q9. Response Time Measurement, Monotonic Clocks & Caching Headers *(Completed)*
+**Question:**  
+In an SDET technical interview:
+1. How do you measure an API's response time accurately in Playwright, and why is `performance.now()` preferred over `Date.now()`?
+2. Why would a sensitive endpoint (like `/auth/login` or `/users/me`) return `Cache-Control: no-store`, and what is the difference between using Playwright for response-time assertions vs using a tool like k6 or JMeter?
+
+**Your Score:** **7.5 / 10**  
+**Feedback:** Accurate understanding across all parts—monotonic clock vs wall clock, preventing cached PII/tokens with `no-store`, and functional latency SLAs vs load testing. To push this to 9–10/10 in live interviews: (1) explain in your own words rather than repeating notes verbatim, (2) explicitly mention wrapping *only* `await request.<method>()` before `.json()`, and (3) mention concurrency / virtual users / p95-p99 metrics when describing k6/JMeter.
+
+**Interview-Ready Answer:**
+1. **Measuring Latency in Playwright:** Wrap only the `await request.<method>()` call (before `.json()`) with `performance.now()`. `performance.now()` uses a monotonic high-resolution timer immune to OS clock jumps, whereas `Date.now()` relies on wall-clock time and 1ms granularity.
+2. **`Cache-Control: no-store` & Playwright vs k6/JMeter:**
+   - Sensitive endpoints return `Cache-Control: no-store` so browsers, shared devices, and proxy caches never persist tokens, PII, or financial responses after logout.
+   - Playwright verifies **single-request functional latency smoke SLAs** in CI, whereas k6/JMeter simulate **thousands of concurrent virtual users** to measure throughput, p95/p99 latency under stress, and server breaking points.
