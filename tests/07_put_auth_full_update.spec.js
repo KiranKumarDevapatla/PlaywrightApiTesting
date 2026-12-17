@@ -46,7 +46,7 @@ test("4 chains with authenticaion put, post, Get", async ({ request }) => {
   // generate token
 
   const tokenapiresponse = await request.post("/auth", {
-    data: { username: "admin", password: "password123" },
+    data: { username: process.env.API_USERNAME, password: process.env.API_PASSWORD },
   });
 
   expect(tokenapiresponse.status()).toBe(200);

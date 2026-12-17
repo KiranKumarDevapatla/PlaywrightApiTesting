@@ -18,7 +18,9 @@
 | Phase 3: JSON Schema Validation (`Ajv`) | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 3: Boundary-Value & Data-Driven Tests | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 3: Response Time SLA & Headers | Completed | Completed | Completed | Completed | **Completed** |
-| Phase 4: `.env` Config & API Project | In Progress | Not Started | Not Started | Not Started | **In Progress** |
+| Phase 4: `.env` Config & API Project | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 4: `APIRequestContext` & API Client | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 4: Custom Fixtures & Test Hooks | In Progress | Not Started | Not Started | Not Started | **In Progress** |
 
 ---
 
@@ -190,7 +192,30 @@
 
 ---
 
-## 11. Code Review Takeaways So Far
+## 11. Playwright API Automation: `APIRequestContext` & Reusable API Client (Phase 4)
+
+### Key Concepts (Theory — 20%)
+- **`APIRequestContext` (`request` fixture vs `playwrightRequest.newContext()`):**
+  - Playwright's `request` fixture automatically creates and disposes an `APIRequestContext` using `baseURL` and `extraHTTPHeaders` from `playwright.config.js`.
+  - When you need multiple isolated sessions in one test (e.g., Admin vs regular user) or requests inside `beforeAll`, create a manual context via `await playwrightRequest.newContext({ baseURL, extraHTTPHeaders })` and clean it up with `await context.dispose()`.
+- **Reusable API Client Class (Service Layer / POM for APIs):**
+  - Wraps endpoint URLs, headers, and HTTP verbs into a class (e.g., `api/BookingClient.js`) instead of duplicating raw `request.post("/booking", ...)` across every spec file.
+  - **Design Rule (Interview Key):** Client methods should send requests and return `APIResponse` (no `expect(...)` inside client methods), so both **positive** and **negative** tests can reuse the exact same client methods.
+
+---
+
+## 12. Playwright API Automation: Custom Fixtures & Test Hooks (Phase 4)
+
+### Key Concepts (Theory — 20%)
+- **Playwright Fixtures (`test.extend()`):** Extend `base.test` to inject ready-to-use dependencies (`{ bookingApi, authToken, testBooking }`) directly into test functions.
+- **How Setup + Auto-Teardown Works:** Code before `await use(value)` runs as **setup**; code inside `finally` after `await use(value)` runs as **guaranteed teardown**—even if the test fails!
+- **Fixtures vs `beforeEach` / `afterEach` Hooks (Interview Key):**
+  - Hooks (`beforeEach`/`afterEach`) run for every test in that file unconditionally, rely on shared mutable `let` variables, and aren't reusable across files.
+  - Fixtures are **lazy/on-demand** (only run when a test requests them), **encapsulate setup + teardown together**, **work across all test files**, and support `{ scope: 'test' }` vs `{ scope: 'worker' }`.
+
+---
+
+## 13. Code Review Takeaways So Far
 - Keep test payloads modular (avoid duplicating full inline JSON objects across multiple tests).
 - Store `const status = apiresponse.status();` once instead of calling `.status()` repeatedly.
 - Write descriptive test names that explain *what* scenario and outcome are being verified.

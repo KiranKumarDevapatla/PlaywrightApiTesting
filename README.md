@@ -19,6 +19,8 @@ Hands-on REST API automation and SDET learning repository built with **Playwrigh
 .
 ├── .github/workflows/
 │   └── playwright.yml                    # CI workflow for Playwright tests
+├── api/
+│   └── BookingClient.js                  # Reusable API client layer
 ├── docs/
 │   ├── SDET_Notes.md                     # Study notes & learning progress tracker
 │   └── Interview_Questions.md            # SDET interview Q&A log with evaluations
@@ -37,11 +39,13 @@ Hands-on REST API automation and SDET learning repository built with **Playwrigh
 │   ├── 09_delete_auth_and_verify.spec.js # Auth token + DELETE + 404 persistence verification
 │   ├── 10_json_schema_validation_ajv.spec.js # Contract & type validation using Ajv
 │   ├── 11_boundary_data_driven.spec.js   # Data-driven boundary-value tests (loop + factory)
-│   └── 12_response_time_headers.spec.js  # Latency SLA (performance.now) & HTTP headers check
+│   ├── 12_response_time_headers.spec.js  # Latency SLA (performance.now) & HTTP headers check
+│   └── 13_api_client_crud.spec.js        # Full CRUD workflow via BookingClient + finally cleanup
 ├── utils/
 │   └── common.js                         # String formatting utility for JSON templates
+├── .env.example                          # Environment variables template (copy to .env)
 ├── package.json
-└── playwright.config.js                  # Base URL and Playwright project configuration
+└── playwright.config.js                  # dotenv config, baseURL, and 'api' project
 ```
 
 ---
@@ -62,14 +66,14 @@ npx playwright install
 
 ## Running Tests
 
-### Run all API tests on Chromium (single execution per test)
+### Run all API tests (single execution via `api` project)
 ```bash
-npx playwright test --project=chromium
+npx playwright test
 ```
 
 ### Run a specific spec file
 ```bash
-npx playwright test tests/06_get_chained_booking.spec.js --project=chromium
+npx playwright test tests/13_api_client_crud.spec.js
 ```
 
 ### Open the HTML Test Report
@@ -89,6 +93,7 @@ npx playwright show-report
 | **DELETE & Verification** | Authenticated deletion, non-JSON responses, follow-up `404` persistence check | `09` |
 | **Contract & Boundary Testing** | JSON Schema validation (`Ajv`, `additionalProperties: false`), data-driven BVA loops | `10` – `11` |
 | **SLA & HTTP Metadata** | Response time SLA (`performance.now()`), `content-type` & `date` headers | `12` |
+| **Config & API Client** | `.env` secrets, dedicated `api` project, reusable `BookingClient` + `finally` cleanup | `07`, `13` |
 
 ---
 
@@ -116,12 +121,12 @@ npx playwright show-report
 - [x] Response time (SLA) validation
 - [x] HTTP headers & caching
 
-### Phase 4: Playwright API Automation
-- [ ] `APIRequestContext` & `request` fixture
-- [ ] Reusable request methods
-- [ ] Environment configuration (`.env`)
+### Phase 4: Playwright API Automation *(In Progress)*
+- [x] `APIRequestContext` & `request` fixture
+- [x] Reusable request methods (`BookingClient`)
+- [x] Environment configuration (`.env` + `.env.example`)
 - [ ] Custom API fixtures & test hooks
-- [ ] Assertions & response validation patterns
+- [x] Assertions & response validation patterns
 
 ### Phase 5: Professional Framework Development
 - [ ] Modular architecture & reusable API client

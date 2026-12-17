@@ -184,3 +184,44 @@ In an SDET technical interview:
 2. **`Cache-Control: no-store` & Playwright vs k6/JMeter:**
    - Sensitive endpoints return `Cache-Control: no-store` so browsers, shared devices, and proxy caches never persist tokens, PII, or financial responses after logout.
    - Playwright verifies **single-request functional latency smoke SLAs** in CI, whereas k6/JMeter simulate **thousands of concurrent virtual users** to measure throughput, p95/p99 latency under stress, and server breaking points.
+
+---
+
+## Topic: Environment Configuration & Playwright API Project (Phase 4)
+
+### Q10. `.env` Secrets, `.env.example` & CI Configuration *(Completed)*
+**Question:**  
+In a Playwright API automation framework:
+1. How should you manage environment-specific URLs and credentials across **Local (`Dev`/`QA`)** vs **GitHub Actions CI** without leaking secrets into Git?
+2. Why should `.env` values like `ENABLE_RETRIES=false` never be checked with `if (process.env.ENABLE_RETRIES)`, and why is configuring a dedicated `{ name: 'api' }` project in `playwright.config.js` better than keeping `chromium`/`firefox`/`webkit` for API tests?
+
+**Your Score:** **8.5 / 10**  
+**Feedback:** Strong explanation of `.env.example`, GitHub CI secrets, string truthiness (`"false"` is truthy), and avoiding 3x browser runs for HTTP-only `request` tests. Only missing piece on Part 1: explicitly state that actual local values live in a **gitignored `.env` file** (or `.env.dev`/`.env.qa` per environment).
+
+**Interview-Ready Answer:**
+1. **Secrets Across Local vs CI:**
+   - Store actual local URLs/credentials in a **`.env` file added to `.gitignore`** (or switch `.env.dev` / `.env.qa` via an `ENV` flag), and commit only a placeholder **`.env.example`** with dummy values so teammates know required keys.
+   - In GitHub Actions CI, inject real values via **GitHub Secrets / Environment Variables**—never commit secrets to source control.
+2. **`.env` String Truthiness & Dedicated `api` Project:**
+   - `process.env` stores every variable as a **string**, so `"false"` is non-empty and truthy—compare explicitly (`=== "true"`).
+   - Playwright's `request` fixture executes direct HTTP calls without launching browser engines; keeping `chromium`/`firefox`/`webkit` runs every API test 3 times for zero extra coverage. A single `{ name: 'api' }` project runs API tests cleanly once.
+
+---
+
+## Topic: `APIRequestContext` & Reusable API Clients (Phase 4)
+
+### Q11. `APIRequestContext` vs `request.newContext()` & Service Client Design *(Completed)*
+**Question:**  
+In a Playwright API automation framework:
+1. What is the difference between using the built-in `{ request }` fixture vs calling `playwrightRequest.newContext()`, and when would you need `newContext()`?
+2. Why should an API Client class (like `UserClient` or `BookingClient`) return the raw `APIResponse` instead of putting `expect(...)` assertions or `.json()` parsing inside its methods?
+
+**Your Score:** **9 / 10**  
+**Feedback:** Outstanding Part 2 answer—clean separation of concerns, enabling positive and negative test reuse, and allowing independent validation of status codes, headers, and bodies. (For Part 1, practice stating it in your own words rather than verbatim from notes; also note that avoiding `.json()` in the client prevents crashes on `204` or plain-text errors.)
+
+**Interview-Ready Answer:**
+1. **`{ request }` Fixture vs `playwrightRequest.newContext()`:**
+   - The `{ request }` fixture auto-creates one isolated `APIRequestContext` per test (inheriting `baseURL` and config headers) and disposes it automatically after the test finishes.
+   - Use `playwrightRequest.newContext()` manually when you need **multiple independent sessions** in one test (e.g., Admin vs regular user) or requests inside `beforeAll`—and always call `await context.dispose()` afterward.
+2. **Returning Raw `APIResponse` from API Clients:**
+   - An API Client should handle only HTTP execution (URLs, headers, payloads) and return `APIResponse`. Keeping assertions in spec files lets both positive (`200`) and negative (`400`/`404`) tests reuse the same client methods, and avoids `.json()` parsing crashes on `204 No Content` or plain-text errors.
