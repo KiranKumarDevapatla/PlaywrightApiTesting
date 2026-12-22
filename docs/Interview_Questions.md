@@ -347,3 +347,54 @@ In a Senior SDET interview on Playwright E2E + API testing:
 2. **`waitForResponse()` vs `route()` & Race Condition Fix:**
    - `page.waitForResponse()` **observes** a real network response triggered by the browser without altering it. `page.route()` **intercepts** requests so you can mock (`route.fulfill`), block (`route.abort`), or modify them.
    - Start `page.waitForResponse()` **before** `.click()` (typically via `Promise.all([page.waitForResponse(...), button.click()])`) so fast responses that finish during the click aren't missed—avoiding 30s timeouts.
+
+---
+
+## Topic: AI-Assisted Failure Triage & CI Reporting (Phase 7)
+
+### Q18. AI Failure Triage, Security Guardrails & Quality Gates *(Completed)*
+**Question:**  
+In an **AI Test Automation Engineer / Senior SDET** interview:
+1. How would you design an **AI-assisted failure analysis pipeline** in Playwright + GitHub Actions, and why do you emit a `json` report (`results.json`) alongside the `html` report?
+2. What **2 guardrails** must you enforce when integrating an LLM (like Gemini) into CI failure triage?
+
+**Your Score:** **9 / 10**  
+**Feedback:** Clear, structured end-to-end architecture (GitHub Actions -> HTML + JSON -> Node parser -> secret redaction -> Gemini -> PR review) and nailed both guardrails. Just expand Guardrail #2 in one sentence during interviews (*AI diagnoses failures, never overrides non-zero exit codes or auto-passes tests*).
+
+**Interview-Ready Answer:**
+1. **AI Failure Triage Pipeline & Dual Reporters:**
+   - GitHub Actions runs Playwright with both `html` (visual debugging, screenshots, traces for humans) and `json` (`results.json`, machine-readable structure for automation).
+   - On failure (`if: failure()`), a Node script parses `results.json`, classifies errors, redacts secrets, builds a prompt for Gemini, and posts root-cause suggestions to the PR.
+2. **Two Essential Guardrails:**
+   - **Security & Privacy:** Strip API keys, passwords, tokens, auth headers, and PII before sending logs to an external LLM.
+   - **CI Quality-Gate Integrity:** AI is strictly advisory—it must never override test exit codes (`process.exit(0)`) or auto-pass failed builds.
+
+---
+
+## Topic: Microservices & Consumer-Driven Contract Testing (Phase 7)
+
+### Q19. Mock Drift & Consumer-Driven Contracts (Pact) *(Completed)*
+**Question:**  
+Why can mocked Playwright UI tests still pass green when a microservice team introduces a breaking field change, and how does Pact catch it before deployment?
+
+**Your Score:** **9.5 / 10**  
+**Feedback:** Crisp, accurate explanation of Mock Drift (`page.route()` returning stale fields while real Provider changed) and Consumer-Driven Contract Testing (Consumer publishes expectations to Pact Broker -> Provider CI verifies real endpoints against the contract -> deployment gate blocks breaking versions).
+
+**Interview-Ready Answer:**
+1. **Mock Drift:** `page.route()` mocks isolate UI tests from real API changes, so if a provider renames/removes a field (`fullName` -> `name`), mocked tests stay green while production breaks.
+2. **Consumer-Driven Contracts (Pact):** The Consumer generates a `pact.json` contract from its expected requests/responses and pushes it to a Pact Broker. The Provider's CI pipeline verifies its real endpoints against that contract (`can-i-deploy?`), blocking breaking changes before staging or production.
+
+---
+
+## Topic: Database Validation in API Testing (Phase 7)
+
+### Q20. Parameterized Queries & Verifying Hashed Secrets in DB *(Completed)*
+**Question:**  
+Why is string interpolation (`WHERE id = ${id}`) dangerous in DB test helpers, and how do you verify a created user's password in PostgreSQL?
+
+**Your Score:** **9.5 / 10**  
+**Feedback:** Spot-on—used parameterized queries (`$1, [id]`) to prevent SQL injection, recognized passwords must never be stored in plaintext, and verified the hash with `await bcrypt.compare(plainPassword, row.password_hash)`.
+
+**Interview-Ready Answer:**
+1. Always use **parameterized queries** (`pool.query("SELECT * FROM users WHERE id = $1", [id])`) to prevent SQL injection and keep DB verification read-only.
+2. Never assert `password_hash === plainPassword`; passwords must be salted & hashed (e.g., bcrypt/argon2), so verify them using `await bcrypt.compare(plainPassword, row.password_hash)` -> `true`.

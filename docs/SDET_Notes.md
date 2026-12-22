@@ -26,7 +26,10 @@
 | Phase 5: Base Client, Logging & Errors | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 6: CI/CD & GitHub Actions | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 7: API + UI Hybrid Integration | Completed | Completed | Completed | Completed | **Completed** |
-| Phase 7: AI Failure Triage & Reporting | In Progress | Not Started | Not Started | Not Started | **In Progress** |
+| Phase 7: AI Failure Triage & Reporting | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 7: Microservices & Contract Testing | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 7: Database Validation | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 7: API Security Fundamentals | In Progress | Not Started | Not Started | Not Started | **In Progress** |
 
 ---
 
@@ -285,7 +288,45 @@
 
 ---
 
-## 19. Code Review Takeaways So Far
+## 19. Phase 7: Microservices & Consumer-Driven Contract Testing
+
+### Key Concepts (Theory — 20%)
+- **Microservices Testing Challenge:** Services deploy independently (`Order Service` -> `User Service`). Full E2E environments with 20 running services are slow and brittle; pure mocks can drift out of sync with real APIs (**Mock Drift**).
+- **Consumer-Driven Contract Testing (e.g., Pact):**
+  1. **Consumer** (frontend or calling service) defines the exact requests it sends and response fields/types it relies on, generating a **Contract (`pact.json`)** uploaded to a **Pact Broker**.
+  2. **Provider** (API service) replays that contract against its real endpoints in CI (`can-i-deploy?`)—catching breaking changes (renamed/removed keys, type changes) in seconds *before* staging deployment.
+- **Schema (`Ajv`) vs Contract (`Pact`) vs E2E:**
+  - **Ajv Schema:** Verifies a response matches a static schema you wrote inside your test repo.
+  - **Contract (Pact):** Verifies **both** Consumer expectations and Provider implementation stay in sync across separate repos/teams.
+  - **E2E Integration:** Verifies real multi-service workflows, DB persistence, and business rules together.
+
+---
+
+## 20. Phase 7: Database Validation in API Automation
+
+### Key Concepts (Theory — 20%)
+- **Why DB Validation Complements API Tests:**
+  - Catches **silent persistence bugs** (API returns `200`/`204` from memory/cache while DB write/delete failed).
+  - Verifies **hidden columns** omitted from JSON responses (`password_hash`, `deleted_at`, `created_at`, audit fields, foreign-key rows).
+  - Checks **data transformations** (rounding/decimal precision, UTC timestamps, hashed passwords—never plaintext!).
+- **Best Practices in Playwright:**
+  - Keep DB connection strings in `.env` / CI Secrets.
+  - Always use **parameterized queries** (`pool.query('SELECT * FROM users WHERE id = $1', [id])`), never string interpolation.
+  - Close DB pools cleanly in worker teardown (`await pool.end()`).
+
+---
+
+## 21. Phase 7: API Security Testing Fundamentals (OWASP API Top 10)
+
+### Key Concepts (Theory — 20%)
+- **BOLA / IDOR (Broken Object Level Authorization — #1 API Vulnerability):** User B (with a valid token) accesses/modifies/deletes User A's resource ID -> must return **`403 Forbidden`** (or `404`), never `200`.
+- **Broken Authentication:** Missing, expired, or tampered tokens must return **`401 Unauthorized`**, never `500`.
+- **Mass Assignment:** Sending privileged fields during creation/update (e.g., `role: "admin"`, `isVerified: true`) must be ignored or rejected (`400`).
+- **Excessive Data Exposure & Rate Limiting:** Never leak `passwordHash`, stack traces, or `x-powered-by`; burst auth attempts should trigger **`429 Too Many Requests`**.
+
+---
+
+## 22. Code Review Takeaways So Far
 - Keep test payloads modular (avoid duplicating full inline JSON objects across multiple tests).
 - Store `const status = apiresponse.status();` once instead of calling `.status()` repeatedly.
 - Write descriptive test names that explain *what* scenario and outcome are being verified.

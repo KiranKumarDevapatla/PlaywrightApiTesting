@@ -31,6 +31,8 @@ Hands-on REST API automation and SDET learning repository built with **Playwrigh
 │   └── 15_hybrid_api_ui.spec.js          # Hybrid API seeding + page.route() UI + API cleanup
 ├── schemas/
 │   └── booking.schema.json               # Centralized JSON Schema contract for booking responses
+├── scripts/
+│   └── analyzeFailures.js                # AI failure triage classifier & redacted Gemini prompt builder
 ├── testdata/
 │   ├── post_request.json                 # Static booking payload
 │   └── post_request_dynamic_jsonfile.json# Parameterized JSON template
@@ -94,6 +96,11 @@ npx playwright test tests/13_api_client_crud.spec.js
 ### Open the HTML Test Report
 ```bash
 npx playwright show-report
+```
+
+### Run AI Failure Triage Analyzer (reads `test-results/results.json`)
+```bash
+node scripts/analyzeFailures.js
 ```
 
 ---
@@ -160,11 +167,11 @@ npx playwright show-report
 
 ### Phase 7: Advanced SDET Concepts *(In Progress)*
 - [x] API + UI integration testing in Playwright (`15_hybrid_api_ui.spec.js`)
-- [ ] API contract testing & microservices testing
-- [ ] Database validation
-- [ ] Performance & security testing fundamentals
+- [x] API contract testing & microservices testing (Pact / Mock Drift)
+- [x] Database validation (Parameterized SQL & `bcrypt` hash checks)
+- [ ] Performance & security testing fundamentals *(Next)*
 - [ ] Docker fundamentals & scalable automation architecture
-- [ ] AI-assisted failure analysis *(Next)*
+- [x] AI-assisted failure analysis (`scripts/analyzeFailures.js`)
 
 ---
 
