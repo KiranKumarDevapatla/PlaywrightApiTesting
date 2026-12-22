@@ -20,7 +20,13 @@
 | Phase 3: Response Time SLA & Headers | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 4: `.env` Config & API Project | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 4: `APIRequestContext` & API Client | Completed | Completed | Completed | Completed | **Completed** |
-| Phase 4: Custom Fixtures & Test Hooks | In Progress | Not Started | Not Started | Not Started | **In Progress** |
+| Phase 4: Custom Fixtures & Test Hooks | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 5: Centralized Test Data Factory | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 5: Schemas & Custom Assertions | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 5: Base Client, Logging & Errors | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 6: CI/CD & GitHub Actions | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 7: API + UI Hybrid Integration | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 7: AI Failure Triage & Reporting | In Progress | Not Started | Not Started | Not Started | **In Progress** |
 
 ---
 
@@ -215,7 +221,71 @@
 
 ---
 
-## 13. Code Review Takeaways So Far
+## 13. Phase 5: Professional Framework – Centralized Test Data Factory
+
+### Key Concepts (Theory — 20%)
+- **Single Source of Truth:** Instead of repeating dynamic Faker/Luxon payload objects across 10 test specs and fixtures, centralize payload construction inside a factory module (e.g., `utils/bookingDataFactory.js`).
+- **Maintainability:** When an API schema adds or renames a required field, updating **1 factory function** fixes every test and fixture at once.
+- **Safe Overrides (Nested Merging):** Accepting `overrides = {}` and merging nested objects explicitly (`bookingdates: { ...base.bookingdates, ...overrides.bookingdates }`) lets positive, negative, and boundary tests share one builder without shallow-spread data loss.
+
+---
+
+## 14. Phase 5: Centralized Schemas & Custom Assertion Helpers
+
+### Key Concepts (Theory — 20%)
+- **Centralized Schemas (`schemas/*.schema.json`):** Store JSON Schema contracts in dedicated `.json` files rather than duplicating schema definitions inside test files.
+- **Custom Assertion Helpers (`utils/apiAssertions.js`):** Wrap repeated contract, header, and SLA checks (`assertValidSchema`, `assertJsonContentType`, `assertResponseTime`) into reusable functions with clear failure messages.
+- **Single Shared Ajv Instance:** Instantiate `const ajv = new Ajv({ allErrors: true })` once at module level in the helper rather than creating a new Ajv instance inside every test.
+
+---
+
+## 15. Phase 5: Base API Client, Structured Logging & Error Handling
+
+### Key Concepts (Theory — 20%)
+- **Base API Client (`api/BaseApiClient.js`):** A shared parent class (`BookingClient extends BaseApiClient`) providing one `sendRequest(method, url, options)` wrapper around `this.request.fetch(...)`.
+- **Automatic Telemetry & Diagnostics:** Every HTTP call automatically records latency (`performance.now()`), logs `[API] METHOD /url -> STATUS (XXms)`, and logs error bodies (`!response.ok()`) safely with `await response.text()` without cluttering test files.
+- **Security Rule in Logging:** Never log passwords, API keys, `Authorization` headers, or `Cookie` tokens to CI console output.
+- **Safe Body Reads in Playwright:** `APIResponse.text()` / `.json()` caches the response buffer in Playwright, so logging `await response.text()` inside `BaseApiClient` on errors still lets the calling test read `await res.text()` or `await res.json()`.
+
+---
+
+## 16. Phase 6: CI/CD & GitHub Actions for Playwright API Suites
+
+### Key Concepts (Theory — 20%)
+- **Automated Triggers:** `push`, `pull_request`, and `workflow_dispatch` (manual trigger from GitHub UI) run tests on clean `ubuntu-latest` Linux containers.
+- **Deterministic Installs (`npm ci`):** Installs exact locked versions from `package-lock.json` (faster and reproducible compared to `npm install`).
+- **CI Secrets & Environment Variables:** Because `.env` is gitignored, store credentials in **GitHub Secrets** (auto-masked in logs) and non-secret URLs in **GitHub Variables**, injecting them via `env:` on the test step.
+- **API-Specific CI Optimization:** Pure API suites (`APIRequestContext`) do **not** need `npx playwright install --with-deps` (saves 2–3 minutes of browser downloads per run).
+- **CI Guardrails & Artifacts:** `forbidOnly: !!process.env.CI` blocks accidental `test.only()`, and `actions/upload-artifact` saves `playwright-report/` (`if: !cancelled()`) and `test-results/` (`if: failure()`) for debugging.
+
+---
+
+## 17. Phase 7: Advanced SDET – Hybrid API + UI Integration Testing
+
+### Key Concepts (Theory — 20%)
+- **Why Hybrid API + UI Testing Matters:**
+  - Pure UI tests are slow and brittle when logging in through forms and clicking through 5 screens just to seed test data.
+  - **SDET Pattern:** Use Playwright's `APIRequestContext` (via `apiFixtures`) to **seed/authenticate state in milliseconds**, verify UI rendering/behavior in `{ page }`, intercept/assert live browser network calls (`page.waitForResponse()`, `page.route()`), and clean up via API teardown (`finally`).
+- **Two Core Playwright Hybrid Techniques:**
+  1. **API Seeding + UI Verification + API Cleanup:** Create data via API (`bookingApi.createBooking()`), navigate/assert in UI, delete via API.
+  2. **API Auth Injection (`storageState` / Cookies):** Log in via `POST /auth` once, inject cookies/tokens into `context.addCookies()` or `localStorage`, and open authenticated pages instantly without touching the login form.
+  3. **Network Interception (`page.route` & `waitForResponse`):** Assert the UI sends the expected API payload, or mock `500` / slow responses to verify UI error states deterministically.
+
+---
+
+## 18. Phase 7: AI-Assisted Test Failure Analysis (Playwright JSON Reporter)
+
+### Key Concepts (Theory — 20%)
+- **Structured Test Output:** Configure Playwright's `json` reporter (`['json', { outputFile: 'test-results/results.json' }]`) alongside `'html'` so CI scripts can inspect failures programmatically.
+- **Automated Triage Pipeline:**
+  1. Parse `results.json` (`suites -> specs -> tests -> results`), filtering failed/timed-out runs.
+  2. Extract failing test title, error message, stack trace, and `[API]` / `[API ERROR]` logs.
+  3. Classify failures deterministically (e.g., `Backend 5xx`, `Schema Contract Violation`, `Auth Failure`, `Timeout/Flake`, `Assertion Mismatch`) and optionally send a redacted prompt to an LLM (like Gemini API) for PR summaries.
+- **Security & Quality Guardrail:** Never send API keys, auth tokens, or PII in LLM triage prompts, and never let AI auto-pass failing tests—AI **explains** failures, humans/assertions **gate** quality.
+
+---
+
+## 19. Code Review Takeaways So Far
 - Keep test payloads modular (avoid duplicating full inline JSON objects across multiple tests).
 - Store `const status = apiresponse.status();` once instead of calling `.status()` repeatedly.
 - Write descriptive test names that explain *what* scenario and outcome are being verified.

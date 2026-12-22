@@ -225,3 +225,125 @@ In a Playwright API automation framework:
    - Use `playwrightRequest.newContext()` manually when you need **multiple independent sessions** in one test (e.g., Admin vs regular user) or requests inside `beforeAll`—and always call `await context.dispose()` afterward.
 2. **Returning Raw `APIResponse` from API Clients:**
    - An API Client should handle only HTTP execution (URLs, headers, payloads) and return `APIResponse`. Keeping assertions in spec files lets both positive (`200`) and negative (`400`/`404`) tests reuse the same client methods, and avoids `.json()` parsing crashes on `204 No Content` or plain-text errors.
+
+---
+
+## Topic: Custom Playwright API Fixtures & Scopes (Phase 4)
+
+### Q12. Playwright Fixtures vs `beforeEach`/`afterEach`, Scopes & Auto-Teardown *(Completed)*
+**Question:**  
+In a senior SDET interview on Playwright framework design:
+1. Why are Playwright **custom fixtures (`test.extend()`)** generally preferred over `beforeEach` / `afterEach` hooks for API setup, auth tokens, and cleanup?
+2. What is the difference between a **`test`-scoped** fixture and a **`worker`-scoped** fixture, and why must `await use(...)` be wrapped in `try / finally` for teardown?
+
+**Your Score:** **9.5 / 10**  
+**Feedback:** Crisp, accurate, and complete—covered reusability, lazy execution, dependency injection, `test` vs `worker` scope rules, and `try / finally` guaranteed cleanup. For a 10/10 polish, explicitly contrast that `beforeEach`/`afterEach` hooks are locked to a single file and require shared mutable `let` variables, and give a concrete worker-scope example (e.g., sharing a read-only `authToken` per worker).
+
+**Interview-Ready Answer:**
+1. **Fixtures vs `beforeEach` / `afterEach`:**
+   - Hooks (`beforeEach`/`afterEach`) run unconditionally for every test in one file, require shared mutable `let` variables, and cannot be reused across files.
+   - Custom fixtures (`test.extend()`) execute **lazily** (only for tests that request them), manage dependencies automatically, encapsulate setup + teardown together, and are reusable across the entire framework.
+2. **Test vs Worker Scope & `try / finally`:**
+   - **`test` scope (default):** Runs fresh per test for full isolation.
+   - **`worker` scope (`{ scope: 'worker' }`):** Runs once per parallel worker process and is shared by tests on that worker (e.g., shared `authToken` or DB pool); cannot depend on `test`-scoped fixtures like `{ request }`.
+   - `await use(value)` pauses the fixture while the test executes; wrapping it in `try / finally` guarantees teardown runs even when an assertion inside the test throws an error.
+
+---
+
+## Topic: Centralized Test Data Factory & Maintainability (Phase 5)
+
+### Q13. Centralized Test Data Builders & Immutability *(Completed)*
+**Question:**  
+In an enterprise Playwright API framework:
+1. Why is a **centralized test-data factory** (`buildBookingPayload(overrides = {})`) better than storing static `.json` payload files or repeating `faker` objects inside every test spec?
+2. How do you support **both** valid overrides (nested fields) and negative "missing-field" tests from the same centralized factory without mutating shared data?
+
+**Your Score:** **8.5 / 10**  
+**Feedback:** Great explanation of fresh dynamic data preventing parallel collisions, single-point schema maintenance, creating a fresh base object per call, and deep-merging nested overrides. Only missing piece: explicitly explain how to handle **missing-field** negative tests cleanly (e.g., `const payload = buildPayload(); delete payload.email;` on the newly returned copy—safe because each call produces an independent object).
+
+**Interview-Ready Answer:**
+1. **Why Centralized Factories Beat Static JSON & Inline Faker:**
+   - Generates fresh unique data per test (preventing parallel test data collisions), removes duplicated setup across specs, and centralizes schema updates in **one** function.
+2. **Supporting Nested Overrides & Missing Fields Safely:**
+   - Build a brand-new base object inside the factory function on every call so no shared reference exists, and deep-merge (or explicitly spread) nested objects.
+   - For missing-field negative tests, grab a fresh copy from the factory and delete the target key (`const payload = buildPayload(); delete payload.email;`)—completely safe because the returned object is isolated to that single test.
+
+---
+
+## Topic: Centralized Schemas & Custom Assertions (Phase 5)
+
+### Q14. Custom Assertions, Ajv Reuse & Async Helper Pitfalls *(Completed)*
+**Question:**  
+In a Playwright API automation framework:
+1. Why should JSON schemas live in `schemas/*.schema.json` with a shared `Ajv` instance inside a custom assertion module instead of defining `new Ajv()` and schemas inside each test file?
+2. What is the risk of writing an `async` custom assertion helper (like `async assertValidSchema(res, schema)`) and forgetting `await` when calling it inside a Playwright test?
+
+**Your Score:** **9.5 / 10**  
+**Feedback:** Razor-sharp, concise answer—hit schema compilation overhead, decoupling contracts from test logic, floating Promises, and premature test completion (false pass). Tiny 10/10 polish: mention consistent error formatting across tests and `UnhandledPromiseRejection` polluting later tests.
+
+**Interview-Ready Answer:**
+1. **Centralized Schemas & Shared `Ajv`:**
+   - Compiling schemas with a single shared `Ajv` instance avoids repeated setup overhead, eliminates schema duplication, decouples contract definitions from test logic, and provides uniform `validate.errors` formatting across all specs.
+2. **Unawaited `async` Assertion Risk:**
+   - Calling an `async` helper without `await` creates a **floating Promise**. Playwright finishes the test and marks it **passed** before validation settles; any later failure triggers an `UnhandledPromiseRejection`, creating false positives and flaky race conditions.
+
+---
+
+## Topic: Base API Client, Logging & Error Handling (Phase 5)
+
+### Q15. Framework Architecture, Safe Logging & Cross-Platform CI *(Completed)*
+**Question:**  
+Imagine an interviewer asks you to explain the API framework you built (`BaseApiClient`, `BookingClient`, `apiFixtures`, `bookingDataFactory`, `apiAssertions`, `schemas/`):
+1. Why is `BaseApiClient.sendRequest()` designed to **log** non-2xx errors and **return `response`** instead of throwing an error, and what must you **never** log in CI?
+2. Why can an import typo like `./BookingApiClient` vs `BookingapiClient.js` pass on Windows locally and crash in GitHub Actions CI?
+
+**Your Score:** **7 / 10**  
+**Feedback:** Right core idea on Part 1 (supporting negative scenarios) and accurate Windows vs Linux explanation on Part 2. However, Part 1 was too brief—you didn't mention inspecting error status/bodies/headers in tests, and you skipped answering **what never to log in CI** (passwords, tokens, `Authorization`/`Cookie` headers, PII). Also practice answering Part 2 in your own words.
+
+**Interview-Ready Answer:**
+1. **Returning `response` & Safe CI Logging:**
+   - Throwing on non-2xx inside `BaseApiClient` prevents negative tests (`400`/`401`/`404`) from reusing the client and hides error bodies/headers from assertions. Logging the status + error text safely and always returning `response` lets each test assert the expected outcome.
+   - **Never log** passwords, API keys, `Authorization` / `Cookie` tokens, or sensitive PII in CI logs because logs are persisted as build artifacts.
+2. **Windows vs Linux Case-Sensitivity:**
+   - Windows NTFS is case-insensitive, so `./BookingApiClient` matches `BookingapiClient.js`. GitHub Actions runs on Ubuntu Linux, which has a case-sensitive filesystem, causing `Cannot find module` crashes in CI.
+
+---
+
+## Topic: CI/CD & GitHub Actions (Phase 6)
+
+### Q16. GitHub Actions CI, `npm ci`, Secrets & Failure Debugging *(Completed)*
+**Question:**  
+In an SDET interview on CI/CD with Playwright:
+1. Why is `npm ci` preferred over `npm install` in GitHub Actions, and why can an API-only Playwright suite skip `npx playwright install --with-deps`?
+2. How do you pass secrets safely in GitHub Actions without `.env`, and what happens if a test fails in CI when your upload-artifact step has no `if:` condition?
+
+**Your Score:** **9 / 10**  
+**Feedback:** Crisp, accurate answers across all four parts—deterministic `package-lock.json` installs, `APIRequestContext` needing no browsers, GitHub Secrets/Variables, and default step-skipping on non-zero exit codes. One minor polish: mention mapping `${{ secrets.* }}` into `env:` on the test step and that GitHub masks secret values automatically in logs.
+
+**Interview-Ready Answer:**
+1. **`npm ci` & Skipping Browser Installs:**
+   - `npm ci` performs a clean, deterministic install strictly from `package-lock.json` (preventing version drift and accidental lockfile updates).
+   - API-only suites use `APIRequestContext` for direct HTTP calls and never launch Chromium/Firefox/WebKit, so skipping `npx playwright install --with-deps` saves minutes per CI run.
+2. **CI Secrets & Artifact Upload Behavior:**
+   - Store credentials in **GitHub Repository Secrets** (auto-masked in logs) and non-secret config in **Variables**, then inject them into the test step's `env:` block.
+   - Without `if: ${{ !cancelled() }}` (or `if: always()`), a failing test causes `npx playwright test` to exit non-zero, and GitHub Actions skips the subsequent `upload-artifact` step—hiding the report when you need it most.
+
+---
+
+## Topic: Hybrid API + UI Integration Testing (Phase 7)
+
+### Q17. Hybrid API Seeding, Auth Injection & Network Interception *(Completed)*
+**Question:**  
+In a Senior SDET interview on Playwright E2E + API testing:
+1. Why should an automated E2E suite use **API calls** (`APIRequestContext`) for login and test-data seeding instead of clicking through the UI before every test?
+2. What is the difference between `page.waitForResponse(...)` and `page.route(...)`, and why must `page.waitForResponse(...)` be started **before** (or inside `Promise.all` with) `.click()`?
+
+**Your Score:** **7.5 / 10**  
+**Feedback:** Accurate on Part 1 (speed, stability, decoupled preconditions) and good core contrast on Part 2. Two small polish points: (1) `page.route()` can intercept, fulfill (mock `200` or `500`), abort, or modify any request—not only failures; (2) you skipped explaining *why* `waitForResponse()` must start before `.click()` (avoiding a race condition if the response returns before the listener attaches).
+
+**Interview-Ready Answer:**
+1. **API Seeding & Auth Injection:**
+   - Logging in and seeding preconditions via `APIRequestContext` runs in milliseconds, reduces browser flakiness, and prevents unrelated UI changes (like a login form refactor) from breaking dozens of downstream E2E tests.
+2. **`waitForResponse()` vs `route()` & Race Condition Fix:**
+   - `page.waitForResponse()` **observes** a real network response triggered by the browser without altering it. `page.route()` **intercepts** requests so you can mock (`route.fulfill`), block (`route.abort`), or modify them.
+   - Start `page.waitForResponse()` **before** `.click()` (typically via `Promise.all([page.waitForResponse(...), button.click()])`) so fast responses that finish during the click aren't missed—avoiding 30s timeouts.

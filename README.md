@@ -18,12 +18,19 @@ Hands-on REST API automation and SDET learning repository built with **Playwrigh
 ```text
 .
 ├── .github/workflows/
-│   └── playwright.yml                    # CI workflow for Playwright tests
+│   └── playwright.yml                    # CI workflow (--project=api, secrets, failure artifacts)
 ├── api/
-│   └── BookingClient.js                  # Reusable API client layer
+│   ├── BookingApiClient.js               # Base API client with timing, logging & error handling
+│   └── BookingClient.js                  # Reusable Booking API service client
 ├── docs/
 │   ├── SDET_Notes.md                     # Study notes & learning progress tracker
 │   └── Interview_Questions.md            # SDET interview Q&A log with evaluations
+├── fixtures/
+│   └── apiFixtures.js                    # Custom Playwright fixtures (client, token, auto-cleanup)
+├── hybrid-tests/
+│   └── 15_hybrid_api_ui.spec.js          # Hybrid API seeding + page.route() UI + API cleanup
+├── schemas/
+│   └── booking.schema.json               # Centralized JSON Schema contract for booking responses
 ├── testdata/
 │   ├── post_request.json                 # Static booking payload
 │   └── post_request_dynamic_jsonfile.json# Parameterized JSON template
@@ -37,15 +44,18 @@ Hands-on REST API automation and SDET learning repository built with **Playwrigh
 │   ├── 07_put_auth_full_update.spec.js   # Auth token + PUT full replacement + GET check
 │   ├── 08_patch_auth_partial_update.spec.js # Auth token + PATCH partial update + preservation check
 │   ├── 09_delete_auth_and_verify.spec.js # Auth token + DELETE + 404 persistence verification
-│   ├── 10_json_schema_validation_ajv.spec.js # Contract & type validation using Ajv
-│   ├── 11_boundary_data_driven.spec.js   # Data-driven boundary-value tests (loop + factory)
+│   ├── 10_json_schema_validation_ajv.spec.js # Contract & type validation using centralized Ajv helper
+│   ├── 11_boundary_data_driven.spec.js   # Data-driven boundary-value tests via bookingDataFactory
 │   ├── 12_response_time_headers.spec.js  # Latency SLA (performance.now) & HTTP headers check
-│   └── 13_api_client_crud.spec.js        # Full CRUD workflow via BookingClient + finally cleanup
+│   ├── 13_api_client_crud.spec.js        # Full CRUD workflow via BookingClient + finally cleanup
+│   └── 14_fixtures_and_cleanup.spec.js   # Custom Playwright fixtures with automatic cleanup
 ├── utils/
+│   ├── apiAssertions.js                  # Reusable schema, header & SLA assertions
+│   ├── bookingDataFactory.js             # Centralized dynamic payload & override builder
 │   └── common.js                         # String formatting utility for JSON templates
 ├── .env.example                          # Environment variables template (copy to .env)
 ├── package.json
-└── playwright.config.js                  # dotenv config, baseURL, and 'api' project
+└── playwright.config.js                  # dotenv config, baseURL, 'api' & 'hybrid' projects
 ```
 
 ---
@@ -68,7 +78,12 @@ npx playwright install
 
 ### Run all API tests (single execution via `api` project)
 ```bash
-npx playwright test
+npx playwright test --project=api
+```
+
+### Run hybrid API + UI tests
+```bash
+npx playwright test --project=hybrid
 ```
 
 ### Run a specific spec file
@@ -94,6 +109,7 @@ npx playwright show-report
 | **Contract & Boundary Testing** | JSON Schema validation (`Ajv`, `additionalProperties: false`), data-driven BVA loops | `10` – `11` |
 | **SLA & HTTP Metadata** | Response time SLA (`performance.now()`), `content-type` & `date` headers | `12` |
 | **Config & API Client** | `.env` secrets, dedicated `api` project, reusable `BookingClient` + `finally` cleanup | `07`, `13` |
+| **Framework & Hybrid** | Custom fixtures (`apiFixtures`), `bookingDataFactory`, `apiAssertions`, `BaseApiClient`, API+UI hybrid | `10`, `11`, `14`, `15` |
 
 ---
 
@@ -121,34 +137,34 @@ npx playwright show-report
 - [x] Response time (SLA) validation
 - [x] HTTP headers & caching
 
-### Phase 4: Playwright API Automation *(In Progress)*
+### Phase 4: Playwright API Automation *(Completed)*
 - [x] `APIRequestContext` & `request` fixture
 - [x] Reusable request methods (`BookingClient`)
 - [x] Environment configuration (`.env` + `.env.example`)
-- [ ] Custom API fixtures & test hooks
+- [x] Custom API fixtures & test hooks (`apiFixtures.js`)
 - [x] Assertions & response validation patterns
 
-### Phase 5: Professional Framework Development
-- [ ] Modular architecture & reusable API client
-- [ ] Environment-based configuration & centralized test data
-- [ ] Fixtures, custom assertions, logging & error handling
-- [ ] Schema validation integration, test data management & cleanup mechanisms
-- [ ] Reporting & configuration management
+### Phase 5: Professional Framework Development *(Completed)*
+- [x] Modular architecture & reusable base/service API clients
+- [x] Environment-based configuration & centralized test data (`bookingDataFactory.js`)
+- [x] Fixtures, custom assertions (`apiAssertions.js`), logging & error handling
+- [x] Schema validation integration (`schemas/`), test data management & cleanup mechanisms
+- [x] Reporting & configuration management
 
-### Phase 6: CI/CD and DevOps
-- [ ] Git & GitHub best practices
-- [ ] GitHub Actions workflows
-- [ ] Environment variables & CI secrets
-- [ ] Automated & parallel test execution
-- [ ] Test reports, failure artifacts & CI debugging
+### Phase 6: CI/CD and DevOps *(Completed)*
+- [x] Git & GitHub best practices
+- [x] GitHub Actions workflows (`.github/workflows/playwright.yml`)
+- [x] Environment variables & CI secrets
+- [x] Automated & parallel test execution (`--project=api`)
+- [x] Test reports, failure artifacts & CI debugging
 
-### Phase 7: Advanced SDET Concepts
-- [ ] API + UI integration testing in Playwright
+### Phase 7: Advanced SDET Concepts *(In Progress)*
+- [x] API + UI integration testing in Playwright (`15_hybrid_api_ui.spec.js`)
 - [ ] API contract testing & microservices testing
 - [ ] Database validation
 - [ ] Performance & security testing fundamentals
 - [ ] Docker fundamentals & scalable automation architecture
-- [ ] AI-assisted failure analysis
+- [ ] AI-assisted failure analysis *(Next)*
 
 ---
 
