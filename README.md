@@ -55,7 +55,9 @@ Hands-on REST API automation and SDET learning repository built with **Playwrigh
 │   ├── apiAssertions.js                  # Reusable schema, header & SLA assertions
 │   ├── bookingDataFactory.js             # Centralized dynamic payload & override builder
 │   └── common.js                         # String formatting utility for JSON templates
+├── .dockerignore                         # Excludes .env, node_modules, .git & reports from images
 ├── .env.example                          # Environment variables template (copy to .env)
+├── Dockerfile                            # Lightweight node:22-alpine container for --project=api
 ├── package.json
 └── playwright.config.js                  # dotenv config, baseURL, 'api' & 'hybrid' projects
 ```
@@ -101,6 +103,12 @@ npx playwright show-report
 ### Run AI Failure Triage Analyzer (reads `test-results/results.json`)
 ```bash
 node scripts/analyzeFailures.js
+```
+
+### Run API Suite in Docker
+```bash
+docker build -t playwright-api-tests .
+docker run --rm --env-file .env playwright-api-tests
 ```
 
 ---
@@ -165,12 +173,12 @@ node scripts/analyzeFailures.js
 - [x] Automated & parallel test execution (`--project=api`)
 - [x] Test reports, failure artifacts & CI debugging
 
-### Phase 7: Advanced SDET Concepts *(In Progress)*
+### Phase 7: Advanced SDET Concepts *(Completed)*
 - [x] API + UI integration testing in Playwright (`15_hybrid_api_ui.spec.js`)
 - [x] API contract testing & microservices testing (Pact / Mock Drift)
 - [x] Database validation (Parameterized SQL & `bcrypt` hash checks)
-- [ ] Performance & security testing fundamentals *(Next)*
-- [ ] Docker fundamentals & scalable automation architecture
+- [x] Performance & security testing fundamentals (`k6` SLAs, OWASP BOLA/IDOR)
+- [x] Docker fundamentals & scalable automation architecture (`Dockerfile`, `.dockerignore`)
 - [x] AI-assisted failure analysis (`scripts/analyzeFailures.js`)
 
 ---

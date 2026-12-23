@@ -398,3 +398,49 @@ Why is string interpolation (`WHERE id = ${id}`) dangerous in DB test helpers, a
 **Interview-Ready Answer:**
 1. Always use **parameterized queries** (`pool.query("SELECT * FROM users WHERE id = $1", [id])`) to prevent SQL injection and keep DB verification read-only.
 2. Never assert `password_hash === plainPassword`; passwords must be salted & hashed (e.g., bcrypt/argon2), so verify them using `await bcrypt.compare(plainPassword, row.password_hash)` -> `true`.
+
+---
+
+## Topic: API Security Testing Fundamentals (Phase 7)
+
+### Q21. BOLA/IDOR vs Broken Auth & Multi-User Playwright Testing *(Completed)*
+**Question:**  
+If User B (`tokenB`) deletes User A's resource `#101` and gets `200 OK`, what vulnerability is that, why did standard auth tests miss it, and how do you test it properly in Playwright?
+
+**Your Score:** **8 / 10**  
+**Feedback:** Nailed BOLA/IDOR vs Broken Auth and `[403, 404]`. Two small polish points: (1) `404` is **Not Found** (not Unauthorized—`401` is Unauthorized, `403` is Forbidden); (2) avoid reading static `USER_B_TOKEN` / `USER_A_ORDER_ID` from `.env`—create User A's resource dynamically inside the test, test User B's `DELETE` with separate context/token (`403`/`404`), and verify with User A that `#101` still exists (`200`).
+
+**Interview-Ready Answer:**
+1. **BOLA / IDOR (OWASP API #1):** A user with a valid token (`tokenB`) accessing/modifying another user's object ID (`#101`) because the backend failed to check resource ownership (`resource.ownerId === currentUser.id`).
+2. **Expected Response & Playwright Structure:** Expect **`403 Forbidden`** or **`404 Not Found`** (returning `404` avoids leaking whether the ID exists). Create the resource dynamically as User A (`contextA`), attempt `GET`/`DELETE` as User B (`contextB`), assert `[403, 404]`, and re-verify via User A that the resource wasn't deleted.
+
+---
+
+## Topic: Performance Testing Fundamentals (Phase 7)
+
+### Q22. `p95` vs `avg`, Cache Distortion & Think Time in `k6` *(Completed)*
+**Question:**  
+Why is `avg<500` misleading in a `k6` load test, and why is all 50 VUs hitting `GET /orders/1` without `sleep()` flawed?
+
+**Your Score:** **9.5 / 10**  
+**Feedback:** Spot-on math proving why `avg` hides tail spikes (`p(95)<500` fixes it), plus clear identification of cache distortion, shared-ID `404` fragility, and missing user think-time without `sleep()`.
+
+**Interview-Ready Answer:**
+1. **`p(95)` vs `avg`:** Averages mask slow tail outliers (99 fast requests + 1 ten-second freeze still averages `199ms`). Use percentile thresholds like `p(95)<500` or `p(99)<1000`.
+2. **Cache Distortion, Shared Data & `sleep()`:** All 50 VUs requesting `/orders/1` hits warm caches (fake-fast latency) and breaks all VUs if ID `1` is deleted. Vary IDs across iterations and include realistic `sleep()` think-time (unless intentionally testing max raw RPS).
+
+---
+
+## Topic: Docker Fundamentals & Scalable Architecture (Phase 7)
+
+### Q23. Docker Layer Caching, `.dockerignore` & Alpine vs Playwright Images *(Completed)*
+**Question:**  
+Why should `COPY package*.json ./` + `RUN npm ci` come before `COPY . .`, what happens without `.dockerignore`, and why can `node:22-alpine` fail if a suite includes Playwright browser tests?
+
+**Your Score:** **9 / 10**  
+**Feedback:** Excellent grasp of layer caching, `npm ci` vs `npm install`, `musl libc` vs Ubuntu/glibc limitations on Alpine, and `.dockerignore` security leaks. Also explicitly mention that `node_modules` and report artifacts bloat the Docker build context and slow builds (and Windows `node_modules` can break inside Linux containers).
+
+**Interview-Ready Answer:**
+1. **Layer Caching & `npm ci`:** Copying `package*.json` and running `npm ci` before `COPY . .` caches the dependency layer so test-file edits don't trigger slow dependency reinstalls, and `npm ci` avoids `package-lock.json` drift.
+2. **`.dockerignore` (Security + Speed):** Without `.dockerignore`, `.env` secrets and `.git` history get baked into image layers, while `node_modules` and report folders bloat the build context (and host-OS `node_modules` can break inside Linux containers).
+3. **`node:22-alpine` vs Browser Tests:** `node:22-alpine` has no Chromium/Firefox binaries and uses `musl libc`, which Playwright's standard Ubuntu/glibc browser builds don't support. Use `node:22-alpine` for API-only runs (`--project=api`) and `mcr.microsoft.com/playwright` for browser/hybrid tests.

@@ -29,7 +29,9 @@
 | Phase 7: AI Failure Triage & Reporting | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 7: Microservices & Contract Testing | Completed | Completed | Completed | Completed | **Completed** |
 | Phase 7: Database Validation | Completed | Completed | Completed | Completed | **Completed** |
-| Phase 7: API Security Fundamentals | In Progress | Not Started | Not Started | Not Started | **In Progress** |
+| Phase 7: API Security Fundamentals | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 7: Performance Testing Basics | Completed | Completed | Completed | Completed | **Completed** |
+| Phase 7: Docker & Scalable Architecture | Completed | Completed | Completed | Completed | **Completed** |
 
 ---
 
@@ -326,7 +328,36 @@
 
 ---
 
-## 22. Code Review Takeaways So Far
+## 22. Phase 7: Performance Testing Fundamentals (`k6` & SLAs)
+
+### Key Concepts (Theory — 20%)
+- **Playwright vs k6/JMeter:** Playwright tests functional flows (1–4 workers); **k6** simulates hundreds/thousands of concurrent **Virtual Users (VUs)** to measure throughput (`RPS`), error rates, and latency percentiles.
+- **Core Performance Test Types:**
+  - **Smoke:** 1–5 VUs briefly (script sanity check).
+  - **Load:** Normal/peak expected traffic to verify SLAs.
+  - **Stress:** Ramp past peak to find the **breaking point** & recovery behavior.
+  - **Spike:** Sudden traffic surge (flash sale) to test autoscaling/rate limits.
+  - **Soak (Endurance):** Moderate load for hours to catch **memory or DB connection leaks**.
+- **`p95` / `p99` vs Average (`avg`):** Averages hide slow tail outliers. `p95 < 300ms` guarantees 95% of requests complete under 300ms.
+
+---
+
+## 23. Phase 7: Docker Fundamentals & Scalable Test Architecture
+
+### Key Concepts (Theory — 20%)
+- **Image vs Container vs `docker-compose`:**
+  - **Image:** Immutable blueprint (base OS/Node + dependencies + code).
+  - **Container:** Isolated running instance of an image.
+  - **`docker-compose.yml`:** Orchestrates multiple containers together (`api` + `postgres` + `playwright-tests`) over an internal network.
+- **Why SDETs Use Docker:** Eliminates *"works on my machine"* drift, runs isolated app + DB environments in CI, and scales parallel test shards cleanly.
+- **`Dockerfile` Best Practices:**
+  - Copy `package*.json` and run `npm ci` **before** `COPY . .` (leverages Docker layer caching).
+  - Use **`.dockerignore`** to exclude `.env` (never bake secrets into images!), `node_modules`, `.git`, and report folders.
+  - Use `node:22-alpine` for lightweight API-only suites, or `mcr.microsoft.com/playwright` when browser engines are required.
+
+---
+
+## 24. Code Review Takeaways So Far
 - Keep test payloads modular (avoid duplicating full inline JSON objects across multiple tests).
 - Store `const status = apiresponse.status();` once instead of calling `.status()` repeatedly.
 - Write descriptive test names that explain *what* scenario and outcome are being verified.
